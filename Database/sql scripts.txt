@@ -1,0 +1,170 @@
+--Employees table
+USE Bookexpert;
+GO
+
+CREATE TABLE Employees (
+    Uniqueid UNIQUEIDENTIFIER PRIMARY KEY DEFAULT NEWID(),
+    EmployeeRegisterID INT IDENTITY(1,1), 
+    Name NVARCHAR(100) NULL,
+    Designation NVARCHAR(100) NULL,
+    DOJ NVARCHAR(15) NULL,
+    Salary DECIMAL(18, 2) NULL, 
+    Gender NVARCHAR(15) NULL,
+    State NVARCHAR(50) NULL,
+	isactive bit null default 1
+);
+
+
+
+--States table
+USE Bookexpert;
+GO
+
+CREATE TABLE States (
+    StateID INT IDENTITY(1,1) PRIMARY KEY,
+    StateName NVARCHAR(100) NOT NULL
+);
+
+
+
+
+--Stored procedure
+
+USE [Bookexpert]
+GO
+/****** Object:  StoredProcedure [dbo].[CRUDOperations]    Script Date: 22-07-2025 11:36:36 ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+
+ALTER   PROCEDURE [dbo].[CRUDOperations]
+    @OperationType NVARCHAR(50),       
+    @EmployeeRegisterID INT = NULL, 
+    @Name NVARCHAR(100) = NULL,
+    @Designation NVARCHAR(100) = NULL,
+    @DOJ NVARCHAR(15) = NULL,
+    @Salary DECIMAL(18, 2) = NULL, 
+    @Gender NVARCHAR(15) = NULL,
+    @State NVARCHAR(50) = NULL,
+    @isactive BIT = NULL,
+	@SearchValue nvarchar(100) = null,
+    @Result INT OUTPUT                 
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET @Result = -1; -- Default to failure
+
+    -- INSERT Employee
+    IF @OperationType = 'InsertEmployee'
+    BEGIN
+        BEGIN TRY
+            INSERT INTO Employees (Name, Designation, DOJ, Salary, Gender, State)
+            VALUES (@Name, @Designation, @DOJ, @Salary, @Gender, @State);
+
+            SET @Result = 1;
+            RETURN 1;
+        END TRY
+        BEGIN CATCH
+            SET @Result = -2;
+            RETURN -2;
+        END CATCH
+    END
+
+    -- UPDATE Employee
+    ELSE IF @OperationType = 'UpdateEmployee'
+    BEGIN
+        UPDATE Employees
+        SET Name = @Name,
+            Designation = @Designation,
+            DOJ = @DOJ,
+            Salary = @Salary,
+            Gender = @Gender,
+            State = @State
+        WHERE EmployeeRegisterID = @EmployeeRegisterID;
+
+        IF @@ROWCOUNT > 0
+            SET @Result = 1;
+        ELSE
+            SET @Result = 0;
+
+        RETURN @Result;
+    END
+
+  
+
+    -- RETRIEVE All Employees
+    ELSE IF @OperationType = 'RetriveEmployees'
+    BEGIN
+        SELECT EmployeeRegisterID, Name, Designation, DOJ, Salary, Gender, State
+        FROM Employees 
+		where isactive=1 
+		AND (
+            @SearchValue IS NULL OR
+            Name LIKE '%' + @SearchValue + '%' OR
+            Designation LIKE '%' + @SearchValue + '%' OR
+            State LIKE '%' + @SearchValue + '%'
+        );
+		--order by EmployeeRegisterID
+        SET @Result = 1;
+        RETURN 1;
+    END
+
+
+	ELSE IF @OperationType = 'GetEmployeeDesignationSalary'
+    BEGIN
+        SELECT Designation, SUM(Salary) as TotalSalary 
+        FROM Employees 
+        GROUP BY Designation
+        SET @Result = 1;
+        RETURN 1;
+    END
+
+
+
+    -- RETRIEVE Employee by ID
+    ELSE IF @OperationType = 'RetrieveEmployeeByID'
+    BEGIN
+        SELECT EmployeeRegisterID, Name, Designation, DOJ, Salary, Gender, State
+        FROM Employees
+        WHERE EmployeeRegisterID = @EmployeeRegisterID;
+
+        SET @Result = 1;
+        RETURN 1;
+    END
+	ELSE IF @OperationType = 'GetAllStates'
+    BEGIN
+        BEGIN
+			SELECT StateID, StateName FROM States ORDER BY StateName
+		END
+
+        SET @Result = 1;
+        RETURN 1;
+    END
+	 -- DELETE EMPLOYEE ✅
+    ELSE IF @OperationType = 'DeleteEmployee'
+    BEGIN
+		update Employees
+        Set isactive =0
+        WHERE EmployeeRegisterID = @EmployeeRegisterID;
+
+        IF @@ROWCOUNT > 0
+        BEGIN
+            SET @Result = 1;
+            RETURN 1;
+        END
+        ELSE
+        BEGIN
+            SET @Result = 0;
+            RETURN 0;
+        END
+    END
+
+    -- INVALID OPERATION
+    ELSE
+    BEGIN
+        SET @Result = -1;
+        RETURN -1;
+    END
+END
+
