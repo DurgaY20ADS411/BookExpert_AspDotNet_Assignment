@@ -38,7 +38,7 @@ namespace SportsAcademy
             }
 
         }
-       
+
         private async void BindStates()
         {
             SqlParameter[] sp = new SqlParameter[] {
@@ -53,7 +53,15 @@ namespace SportsAcademy
                 ddlstate.DataTextField = "StateName";
                 ddlstate.DataValueField = "StateID";
                 ddlstate.DataBind();
+
+                DropDownList2.DataSource = dt;
+                DropDownList2.DataTextField = "StateName";
+                DropDownList2.DataValueField = "StateID";
+                DropDownList2.DataBind();
             }
+
+
+            DropDownList2.Items.Insert(0, new ListItem("--Select State--", ""));
 
             ddlstate.Items.Insert(0, new ListItem("--Select State--", ""));
         }
@@ -101,6 +109,42 @@ namespace SportsAcademy
                 HttpContext.Current.ApplicationInstance.CompleteRequest();
             }
         }
+        protected async void TextBox1_TextChanged(object sender, EventArgs e)
+        {
+            string enteredName = txtFullName.Text.Trim(); // ✅ correct ID
+
+            if (string.IsNullOrWhiteSpace(enteredName))
+            {
+                lblNameExists.Text = "";
+                Button1.Enabled = true;
+                return;
+            }
+
+            SqlParameter[] sp = new SqlParameter[] {
+        new SqlParameter("@SearchValue", enteredName),
+        new SqlParameter("@Result", SqlDbType.Int) { Direction = ParameterDirection.Output }
+    };
+
+            DataTable dt = await dal.RetriveAll(sp);
+
+            bool nameExists = dt.AsEnumerable()
+                .Any(r => string.Equals(r["Name"].ToString(), enteredName, StringComparison.OrdinalIgnoreCase));
+
+            if (nameExists)
+            {
+                lblNameExists.Text = "⚠ This name already exists!";
+                lblNameExists.ForeColor = System.Drawing.Color.Red;
+                Button1.Enabled = false;
+            }
+            else
+            {
+                lblNameExists.Text = "✔ Name is available";
+                lblNameExists.ForeColor = System.Drawing.Color.Green;
+                Button1.Enabled = true;
+            }
+        }
+
+
         protected void gvStaff_RowCommand(object sender, GridViewCommandEventArgs e)
         {
             string employeeID = e.CommandArgument.ToString();
@@ -108,15 +152,17 @@ namespace SportsAcademy
             if (e.CommandName == "EditStaff")
             {
                 string agentid = e.CommandArgument.ToString();
-                LoadStaffDetails(agentid);
-                createStaffform.Visible = true;
-                gvStaff.Visible = false;
-                btnCreateStaff.Visible = false;
-                btnSubmit.Visible = false;
-                btnUpdate.Visible = true;
-                btnclear.Visible = true;
-                btnExportExcel.Visible = false;
-                cont.Visible = false;
+                //LoadStaffDetails(agentid);
+                LoadStaffDetails(employeeID);
+
+                Panel1.Visible = true; // show the modal's panel content
+
+                // Show the modal popup
+                ScriptManager.RegisterStartupScript(this, GetType(), "showStaffModal", "$('#staffModal').fadeIn();", true);
+
+                // In modal: Button1 = Submit, Button2 = Update
+                Button1.Visible = false;
+                Button2.Visible = true;
             }
             else if (e.CommandName == "DeleteStaff")
             {
@@ -276,15 +322,13 @@ namespace SportsAcademy
                     DataRow row = dt.Rows[0];
 
                     // Personal Info
-                    txtFullName.Text = row["Name"].ToString();
+                    TextBox1.Text = row["Name"].ToString();
+                    DropDownList1.SelectedValue = row["Gender"].ToString();
+                    TextBox3.Text = row["DOJ"].ToString();
+                    TextBox2.Text = row["Designation"].ToString();
+                    TextBox4.Text = row["Salary"].ToString();
+                    DropDownList2.SelectedItem.Text = row["State"].ToString();
 
-                    ddlGender.SelectedValue = row["Gender"].ToString();
-
-                    txtJoinDate.Text = row["DOJ"] != DBNull.Value ? Convert.ToDateTime(row["DOJ"]).ToString("yyyy-MM-dd") : "";
-
-                    txtDesignation.Text = row["Designation"].ToString();
-                    txtSalary.Text = row["Salary"].ToString();
-                    ddlstate.SelectedItem.Text = row["State"].ToString();
                     hfOldStaffID.Value = employeeID;
                     hfOperationMode.Value = "EditStaff";
                 }
@@ -309,13 +353,11 @@ namespace SportsAcademy
             {
 
                 // 1. Retrieve values from form controls
-                string fullName = txtFullName.Text.Trim();
-
-                string gender = ddlGender.SelectedValue;
-
-                string designation = txtDesignation.Text.Trim();
-                decimal salary = string.IsNullOrEmpty(txtSalary.Text) ? 0 : Convert.ToDecimal(txtSalary.Text);
-                DateTime? hireDate = string.IsNullOrEmpty(txtJoinDate.Text) ? (DateTime?)null : Convert.ToDateTime(txtJoinDate.Text);
+                string fullName = TextBox1.Text.Trim();
+                string gender = DropDownList1.SelectedValue;
+                string designation = TextBox2.Text.Trim();
+                decimal salary = string.IsNullOrEmpty(TextBox4.Text) ? 0 : Convert.ToDecimal(TextBox4.Text);
+                DateTime? hireDate = string.IsNullOrEmpty(TextBox3.Text) ? (DateTime?)null : Convert.ToDateTime(TextBox3.Text);
 
 
 
@@ -333,7 +375,7 @@ namespace SportsAcademy
                     new SqlParameter("@Designation", designation),
 
                     new SqlParameter("@Salary", salary),
-                    new SqlParameter("@State",ddlstate.SelectedItem.Text),
+                    new SqlParameter("@State",DropDownList2.SelectedItem.Text),
 
                     new SqlParameter("@Result", SqlDbType.Int) { Direction = ParameterDirection.Output }
                     };
@@ -346,7 +388,7 @@ namespace SportsAcademy
                         ResetStaffUI();
                         BindStaff();
                     }
-                   
+
                     else
                     {
                         ResetStaffUI();
@@ -496,7 +538,7 @@ namespace SportsAcademy
             gvStaff.PageIndex = e.NewPageIndex;
             BindStaff(); // Reload data after page index change
         }
-        protected void  clear_click(object sender, EventArgs e)
+        protected void clear_click(object sender, EventArgs e)
         {
             txtDesignation.Text = string.Empty;
             txtSalary.Text = string.Empty;
@@ -618,7 +660,7 @@ namespace SportsAcademy
             }
         }
 
-       
+
         [System.Web.Services.WebMethod]
         public static List<object> GetChartData()
         {
@@ -650,6 +692,62 @@ namespace SportsAcademy
             return chartData;
         }
 
-     
+        protected void gvStaff_Sorting(object sender, GridViewSortEventArgs e)
+        {
+            string sortExpression = e.SortExpression;
+
+            string sortDirection = ViewState["SortDirection"] as string ?? "ASC";
+            if (ViewState["SortExpression"] as string == sortExpression)
+            {
+                // Toggle direction
+                sortDirection = sortDirection == "ASC" ? "DESC" : "ASC";
+            }
+            else
+            {
+                sortDirection = "ASC"; // default on new column
+            }
+
+            ViewState["SortExpression"] = sortExpression;
+            ViewState["SortDirection"] = sortDirection;
+
+            BindSortedData(sortExpression, sortDirection);
+        }
+
+        private async void BindSortedData(string sortExpression, string sortDirection)
+        {
+            SqlParameter[] sp = new SqlParameter[] {
+        new SqlParameter("@SearchValue", DBNull.Value),
+        new SqlParameter("@Result", SqlDbType.Int) { Direction = ParameterDirection.Output }
+    };
+            DataTable dt = await dal.RetriveAll(sp);
+
+            if (dt != null)
+            {
+                DataView dv = dt.DefaultView;
+                dv.Sort = $"{sortExpression} {sortDirection}"; // sort DataTable
+                gvStaff.DataSource = dv;
+                gvStaff.DataBind();
+            }
+        }
+        protected void btnShowReport_Click(object sender, EventArgs e)
+        {
+            // Get data for the report
+            SqlParameter[] sp = new SqlParameter[] {
+        new SqlParameter("@SearchValue", DBNull.Value),
+        new SqlParameter("@Result", SqlDbType.Int) { Direction = ParameterDirection.Output }
+    };
+            DataTable dt = dal.RetriveAll(sp).Result; // Using your DAL
+
+            ReportViewer1.ProcessingMode = ProcessingMode.Local;
+            ReportViewer1.LocalReport.ReportPath = Server.MapPath("~/Reports/StaffReport.rdlc");
+            ReportViewer1.LocalReport.DataSources.Clear();
+            ReportDataSource rds = new ReportDataSource("StaffDataSet", dt);
+            ReportViewer1.LocalReport.DataSources.Add(rds);
+            ReportViewer1.LocalReport.Refresh();
+
+            // Open modal with JS
+            ScriptManager.RegisterStartupScript(this, this.GetType(), "Pop", "$('#reportModal').modal('show');", true);
+        }
+
     }
 }

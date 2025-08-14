@@ -1,5 +1,8 @@
 ﻿<%@ Page Language="C#" AutoEventWireup="true" CodeBehind="default.aspx.cs" Inherits="SportsAcademy._default" Async="true" %>
 
+<%@ Register Assembly="Microsoft.ReportViewer.WebForms"
+    Namespace="Microsoft.Reporting.WebForms"
+    TagPrefix="rsweb" %>
 
 <!DOCTYPE html>
 
@@ -55,6 +58,7 @@
             display: flex;
             gap: 15px;
             margin-bottom: 15px;
+            flex-wrap:nowrap;
         }
 
         .col-6 {
@@ -408,25 +412,26 @@
             height: 300px !important;
         }
 
-        
 
 
 
 
 
-         .modalPopup {
-        position: fixed;
-        top: 10%;
-        left: 10%;
-        width: 80%;
-        height: 80%;
-        background-color: white;
-        border: 1px solid #ccc;
-        z-index: 9999;
-        padding: 10px;
-        overflow: auto;
-        box-shadow: 0 0 10px #000;
-    }
+
+        .modalPopup {
+            position: fixed;
+            top: 10%;
+            left: 10%;
+            width: 80%;
+            height: 80%;
+            background-color: white;
+            border: 1px solid #ccc;
+            z-index: 9999;
+            padding: 10px;
+            overflow: auto;
+            box-shadow: 0 0 10px #000;
+        }
+
         #reportPopup {
             border-radius: 8px;
             background-color: white;
@@ -549,6 +554,10 @@
             });
         });
     </script>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
 </head>
 <body>
@@ -573,9 +582,12 @@
                 CssClass="create-state-btn"
                 OnClientClick="showChart(); return false;" />
 
+            <asp:Button ID="btnShowReport" runat="server" CssClass="btn btn-primary" Text="View Report"
+                OnClick="btnShowReport_Click" />
 
 
-          <asp:Button ID="btnViewReport" runat="server" Text="View Report"  CssClass="create-state-btn"/>
+
+            
 
         </div>
 
@@ -588,7 +600,8 @@
                 <div class="row">
                     <div class="col-6">
                         <label class="form-label">Name</label>
-                        <asp:TextBox ID="txtFullName" runat="server" CssClass="form-control"></asp:TextBox>
+                        <asp:TextBox ID="txtFullName" runat="server" CssClass="form-control" AutoPostBack="true" OnTextChanged="TextBox1_TextChanged"></asp:TextBox>
+                        <asp:Label ID="lblNameExists" runat="server" ForeColor="Red"></asp:Label>
                     </div>
                     <div class="col-6">
                         <label class="form-label">Designation</label>
@@ -637,13 +650,14 @@
 
         <asp:GridView ID="gvStaff" runat="server" AutoGenerateColumns="False"
             CssClass="styled-table"
-            HeaderStyle-CssClass="table-header" RowStyle-CssClass="table-row"
+            HeaderStyle-CssClass="table-header" RowStyle-CssClass="table-row" HeaderStyle-ForeColor="White"
             AlternatingRowStyle-CssClass="table-alt-row"
             GridLines="None" BorderStyle="None"
             DataKeyNames="EmployeeRegisterID"
             OnRowCommand="gvStaff_RowCommand"
             OnRowDataBound="gvOrders_RowDataBound"
-            AllowPaging="True" PageSize="5" OnPageIndexChanging="gvAllUsers_PageIndexChanging">
+            AllowPaging="True" PageSize="5" OnPageIndexChanging="gvAllUsers_PageIndexChanging"
+            AllowSorting="True" OnSorting="gvStaff_Sorting">
 
 
             <Columns>
@@ -662,7 +676,7 @@
                 <asp:BoundField DataField="EmployeeRegisterID" HeaderText="S.No." />
 
 
-                <asp:TemplateField HeaderText="Name">
+                <asp:TemplateField HeaderText="Name" SortExpression="Name">
                     <ItemTemplate>
                         <asp:LinkButton ID="lnkName" runat="server"
                             CommandName="EditStaff"
@@ -672,11 +686,12 @@
                 </asp:TemplateField>
 
 
-                <asp:BoundField DataField="Designation" HeaderText="Designation" />
-                <asp:BoundField DataField="DOJ" HeaderText="DOJ" />
-                <asp:BoundField DataField="Salary" HeaderText="Salary" />
-                <asp:BoundField DataField="Gender" HeaderText="Gender" />
-                <asp:BoundField DataField="State" HeaderText="State" />
+                <asp:BoundField DataField="Designation" HeaderText="Designation" SortExpression="Designation" />
+                <asp:BoundField DataField="DOJ" HeaderText="DOJ" SortExpression="DOJ" />
+                <asp:BoundField DataField="Salary" HeaderText="Salary" SortExpression="Salary" />
+                <asp:BoundField DataField="Gender" HeaderText="Gender" SortExpression="Gender" />
+                <asp:BoundField DataField="State" HeaderText="State" SortExpression="State" />
+
 
                 <asp:TemplateField HeaderText="Actions">
                     <ItemTemplate>
@@ -704,12 +719,90 @@
             <button onclick="$('#chartModal').hide();" class="btn btn-danger mt-2">Close</button>
         </div>
         <!-- Report Modal -->
-       
-       
-      
 
 
 
+
+        <!-- Staff Edit/Create Modal -->
+        <div id="staffModal" runat="server" style="display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 20px; border-radius: 10px; box-shadow: 0 0 20px rgba(0,0,0,0.5); z-index: 99999; width: 600px; max-height: 90vh; overflow-y: auto;">
+            <asp:Panel runat="server" ID="Panel1" Visible="false">
+                <div class="container1">
+                    <button type="button" onclick="$('#staffModal').fadeOut();"
+                        style="background: #dc3545; color: white; padding: 5px 10px; border: none; border-radius: 5px;">
+                        Close
+                    </button>
+
+                    <h2>Staff Registration Form</h2>
+
+                    <!-- Personal Details -->
+                    <h3>Personal Details :</h3>
+                    <div class="row">
+                        <div class="col-6">
+                            <label class="form-label">Name</label>
+                            <asp:TextBox ID="TextBox1" runat="server" CssClass="form-control"></asp:TextBox>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">Designation</label>
+                            <asp:TextBox ID="TextBox2" runat="server" CssClass="form-control"></asp:TextBox>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-6">
+                            <label class="form-label">Date of Join</label>
+                            <asp:TextBox ID="TextBox3" runat="server" CssClass="form-control" TextMode="Date"></asp:TextBox>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">Salary</label>
+                            <asp:TextBox ID="TextBox4" runat="server" CssClass="form-control"></asp:TextBox>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-6">
+                            <label class="form-label">Gender</label>
+                            <asp:DropDownList ID="DropDownList1" runat="server" CssClass="form-control">
+                                <asp:ListItem Text="Select Gender" Value="" />
+                                <asp:ListItem Text="Male" Value="Male" />
+                                <asp:ListItem Text="Female" Value="Female" />
+                                <asp:ListItem Text="Other" Value="Other" />
+                            </asp:DropDownList>
+                        </div>
+                        
+
+                        <div class="col-6">
+                            <label class="form-label">State</label>
+                            <asp:DropDownList ID="DropDownList2" runat="server" CssClass="form-control">
+                                <asp:ListItem Text="Select State" Value="" />
+
+                            </asp:DropDownList>
+                        </div>
+
+                    </div>
+
+                    <!-- Buttons -->
+                    <asp:Button ID="Button1" runat="server" CssClass="btn-submit" Text="Submit" OnClick="CreateStaff_Click" />
+                    <asp:Button ID="Button2" runat="server" CssClass="btn-submit" Text="Update" OnClick="UpdateStaff_Click" Visible="false" />
+                    <asp:Button ID="Button3" runat="server" CssClass="btn-submit" Text="Cancel" OnClick="cancel_click" />
+                    <asp:Button ID="Button4" runat="server" CssClass="btn-submit" Text="Clear" OnClick="clear_click" />
+
+                </div>
+            </asp:Panel>
+        </div>
+
+         
+        <!-- Bootstrap Modal -->
+        <div class="modal fade" id="reportModal" tabindex="-1" aria-labelledby="reportModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-xl">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="reportModalLabel">Staff Report</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <rsweb:ReportViewer ID="ReportViewer1" runat="server" Width="100%" Height="600px" AsyncRendering="false" SizeToReportContent="true" />
+                    </div>
+                </div>
+            </div>
+        </div>
 
 
 
@@ -783,8 +876,18 @@
                 }
             }
         </script>
-      
 
+
+
+
+
+
+
+
+
+
+
+       
     </form>
 
 </body>
